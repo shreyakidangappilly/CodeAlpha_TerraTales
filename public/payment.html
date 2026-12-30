@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment | TerraTales</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container narrow">
+    <h1>Complete Payment</h1>
+    <div class="demo-banner">Demo Payment: NO Real Money is Charged. Please DON'T enter Real Card or Bank details.</div>
+    <div id="pay-box"><p>Loading...</p></div>
+  </main>
+
+  <footer>© TerraTales. Handmade . Heartfelt . Timeless</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const METHODS = ['UPI', 'Debit Card', 'Credit Card', 'Netbanking', 'Cash on Delivery'];
+    let address = '';
+
+    function fieldsFor(m) {
+      if (m === 'UPI') {
+        return `
+          <label>Choose UPI app</label>
+          <div class="upi-apps">
+            <label class="upi-choice">
+              <input type="radio" name="upiApp" value="Google Pay" checked>
+              <span class="upi-badge gpay">G</span>
+              <span>Google Pay</span>
+            </label>
+            <label class="upi-choice">
+              <input type="radio" name="upiApp" value="PhonePe">
+              <span class="upi-badge phonepe">P</span>
+              <span>PhonePe</span>
+            </label>
+            <label class="upi-choice">
+              <input type="radio" name="upiApp" value="Paytm">
+              <span class="upi-badge paytm">₹</span>
+              <span>Paytm</span>
+            </label>
+          </div>`;
+      }
+      if (m === 'Debit Card' || m === 'Credit Card') {
+        return `
+          <p class="muted">Demo card: 4111 1111 1111 1111, any future expiry (like 12/30), any 3-digit CVV.</p>
+          <label for="cardnum">Card number</label>
+          <input id="cardnum" type="text" inputmode="numeric" placeholder="1234 5678 9012 3456" autocomplete="off">
+          <label for="cardname">Name on card</label>
+          <input id="cardname" type="text" autocomplete="off">
+          <div class="field-row">
+            <div>
+              <label for="exp">Expiry (MM/YY)</label>
+              <input id="exp" type="text" inputmode="numeric" placeholder="MM/YY" autocomplete="off">
+            </div>
+            <div>
+              <label for="cvv">CVV</label>
+              <input id="cvv" type="password" inputmode="numeric" placeholder="123" autocomplete="off">
+            </div>
+          </div>`;
+      }
+      if (m === 'Netbanking') {
+        return `
+          <label for="bank">Select bank</label>
+          <select id="bank">
+            <option value="">-- Choose bank --</option>
+            <option>State Bank of India</option>
+            <option>HDFC Bank</option>
+            <option>ICICI Bank</option>
+            <option>Axis Bank</option>
+            <option>Canara Bank</option>
+          </select>`;
+      }
+      return '<p class="muted">Pay in Cash/UPI when your Parcel arrives.</p>';
+    }
+
+    function validate(method) {
+      if (method === 'UPI') {
+        const chosen = document.querySelector('input[name="upiApp"]:checked');
+        if (!chosen) return 'Please Choose a UPI app';
+      }
+      if (method === 'Debit Card' || method === 'Credit Card') {
+        const num = document.getElementById('cardnum').value.replace(/\s+/g, '');
+        if (!/^\d{12,19}$/.test(num)) return 'Enter a Valid Card Number (12–19 digits)';
+        if (!document.getElementById('cardname').value.trim()) return 'Enter the Name on the Card';
+        const exp = document.getElementById('exp').value.trim();
+        const match = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(exp);
+        if (!match) return 'Enter Expiry as MM/YY';
+        const now = new Date();
+        const curYY = now.getFullYear() % 100;
+        const curMM = now.getMonth() + 1;
+        const yy = Number(match[2]);
+        const mm = Number(match[1]);
+        if (yy < curYY || (yy === curYY && mm < curMM)) return 'Card expiry date is in the past';
+        if (!/^\d{3,4}$/.test(document.getElementById('cvv').value.trim())) return 'Enter a 3 or 4 digit CVV';
+      }
+      if (method === 'Netbanking') {
+        if (!document.getElementById('bank').value) return 'Please Select a Bank';
+      }
+      return '';
+    }
+
+    function render(cart) {
+      const box = document.getElementById('pay-box');
+      const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+
+      box.innerHTML = `
+        <div class="pay-card">
+                    <p class="muted">Deliver to: <strong>${esc(address)}</strong></p>
+          <p><strong>Items (${cart.reduce((s, i) => s + i.quantity, 0)}):</strong> ${money(total)}</p>
+
+          <h2 class="pay-heading">Choose How to Pay</h2>
+          <div class="pay-options" id="methods">
+            ${METHODS.map((m, idx) => `
+              <label class="pay-opt ${idx === 0 ? 'active' : ''}">
+                <input type="radio" name="pmethod" value="${m}" ${idx === 0 ? 'checked' : ''}>
+                <span>${m}</span>
+              </label>`).join('')}
+          </div>
+
+          <div id="method-fields" class="method-fields">${fieldsFor(METHODS[0])}</div>
+
+          <p id="pay-err" class="error"></p>
+          <div class="pay-actions">
+            <button class="btn" id="pay-btn">Pay ${money(total)}</button>
+            <a class="btn btn-outline" href="/cart.html">Back to Cart</a>
+          </div>
+        </div>`;
+
+      const fieldsEl = document.getElementById('method-fields');
+      document.querySelectorAll('input[name="pmethod"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+          document.querySelectorAll('.pay-opt').forEach(lbl => lbl.classList.remove('active'));
+          radio.closest('.pay-opt').classList.add('active');
+          fieldsEl.innerHTML = fieldsFor(radio.value);
+          document.getElementById('pay-err').textContent = '';
+        });
+      });
+
+      document.getElementById('pay-btn').addEventListener('click', async () => {
+        const errEl = document.getElementById('pay-err');
+        errEl.textContent = '';
+        const method = document.querySelector('input[name="pmethod"]:checked').value;
+        const problem = validate(method);
+        if (problem) {
+          errEl.textContent = problem;
+          return;
+        }
+
+        const btn = document.getElementById('pay-btn');
+        btn.disabled = true;
+        btn.textContent = 'Processing Payment...';
+
+        try {
+          const upiApp = method === 'UPI'
+            ? document.querySelector('input[name="upiApp"]:checked').value
+            : null;
+                    const order = await api('/api/orders', {
+            method: 'POST',
+            body: JSON.stringify({
+              items: cart.map(i => ({ id: i.id, quantity: i.quantity })),
+              address,
+              paymentMethod: method,
+              upiApp
+            })
+          });
+          Cart.clear();
+          sessionStorage.removeItem('checkoutAddress');
+          window.location.href = `/orders.html?placed=${order.orderId}`;
+        } catch (err) {
+          errEl.textContent = err.message;
+          btn.disabled = false;
+          btn.textContent = `Pay ${money(total)}`;
+        }
+      });
+    }
+
+    (async () => {
+      const user = await renderNav();
+      if (!user) {
+        window.location.href = '/login.html?next=/payment.html';
+        return;
+      }
+      const cart = Cart.get();
+      address = sessionStorage.getItem('checkoutAddress') || '';
+      if (!cart.length || !address) {
+        window.location.href = '/cart.html';
+        return;
+      }
+      render(cart);
+    })();
+  </script>
+</body>
+</html>

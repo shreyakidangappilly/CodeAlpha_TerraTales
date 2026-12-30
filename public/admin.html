@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Orders | TerraTales</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <h1>All Customer Orders</h1>
+    <div id="admin-box"><p>Loading...</p></div>
+  </main>
+
+  <footer>© TerraTales. Handmade . Heartfelt . Timeless</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await renderNav();
+      const box = document.getElementById('admin-box');
+
+      if (!user) {
+        box.innerHTML = '<p>Please <a href="/login.html?next=/admin.html">log in</a> with your admin account.</p>';
+        return;
+      }
+
+      try {
+        const orders = await api('/api/admin/orders');
+
+        if (orders.length === 0) {
+          box.innerHTML = '<p>No orders placed yet.</p>';
+          return;
+        }
+
+        box.innerHTML = orders.map(o => {
+          const when = new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString('en-IN');
+          return `
+            <div class="order">
+              <div class="order-head">
+                <strong>Order #${o.id}</strong>
+                <span>${when}</span>
+                <span class="tag">${esc(o.payment_method || 'N/A')} · ${esc(o.payment_status || o.status)}</span>
+              </div>
+              <p><strong>Customer:</strong> ${esc(o.customer_name)} (${esc(o.customer_email)})</p>
+              <ul>
+                ${o.items.map(i =>
+                  `<li>${esc(i.name)} × ${i.quantity} — ${money(i.price * i.quantity)}</li>`
+                ).join('')}
+              </ul>
+              <p><strong>Total: ${money(o.total)}</strong></p>
+              <p class="muted">Deliver to: ${esc(o.address)}</p>
+              ${o.payment_ref ? `<p class="muted">Payment Ref: ${esc(o.payment_ref)}</p>` : ''}
+            </div>`;
+        }).join('');
+      } catch (err) {
+        box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+      }
+    })();
+  </script>
+</body>
+</html>

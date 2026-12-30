@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders | TerraTales</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <h1>My Orders</h1>
+    <div id="orders"><p>Loading...</p></div>
+  </main>
+
+  <footer>© TerraTales. Handmade . Heartfelt . Timeless</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const user = await renderNav();
+      const box = document.getElementById('orders');
+
+      // Not logged in? Ask them to log in first
+      if (!user) {
+        box.innerHTML = '<p>Please <a href="/login.html?next=/orders.html">log in</a> to see your orders.</p>';
+        return;
+      }
+
+            const orders = await api('/api/orders');
+
+      // Show a thank-you message right after paying (the link ends in ?placed=5)
+      const placed = new URLSearchParams(location.search).get('placed');
+      const banner = placed
+        ? `<div class="notice">Thank you! Your order #${esc(placed)} has been placed.</div>`
+        : '';
+      if (placed) history.replaceState(null, '', '/orders.html');
+
+      if (orders.length === 0) {
+        box.innerHTML = '<p>You have no orders yet. <a href="/">Start shopping</a></p>';
+        return;
+      }
+
+            box.innerHTML = banner + orders.map(o => {
+        // The database stores time in UTC, so we convert it to local time
+        const when = new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString('en-IN');
+        return `
+          <div class="order">
+            <div class="order-head">
+              <strong>Order #${o.id}</strong>
+              <span>${when}</span>
+              <span class="tag">${esc(o.status)}</span>
+            </div>
+            <ul>
+              ${o.items.map(i =>
+                `<li>${esc(i.name)} × ${i.quantity} — ${money(i.price * i.quantity)}</li>`
+              ).join('')}
+            </ul>
+            <p><strong>Total: ${money(o.total)}</strong></p>
+            <p class="pay-line">
+              <span>${esc(o.payment_method || 'Payment not recorded')}</span>
+              ${o.payment_status
+                ? `<span class="pay-status ${o.payment_status === 'Pay on delivery' ? 'due' : ''}">${esc(o.payment_status)}</span>`
+                : ''}
+            </p>
+            ${o.payment_ref ? `<p class="muted">Payment reference: ${esc(o.payment_ref)}</p>` : ''}
+            <p class="muted">Deliver to: ${esc(o.address)}</p>
+          </div>`;
+      }).join('');
+    })();
+  </script>
+</body>
+</html>

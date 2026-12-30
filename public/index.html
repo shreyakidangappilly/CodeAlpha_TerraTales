@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TerraTales | Every Craft has a Story.</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <section class="hero">
+    <h1>Every Craft has a Story.</h1>
+    <p>Handmade Treasures from the Artisans of India.</p>
+  </section>
+
+  <main class="container">
+    <div class="filters">
+      <input type="text" id="search" placeholder="Search crafts...">
+      <select id="category"><option value="">All categories</option></select>
+      <select id="region"><option value="">All regions</option></select>
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer>© TerraTales. Handmade . Heartfelt . Timeless.</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let products = [];
+    const grid = document.getElementById('grid');
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const cat = document.getElementById('category').value;
+      const reg = document.getElementById('region').value;
+
+      const list = products.filter(p =>
+        (!cat || p.category === cat) &&
+        (!reg || p.region === reg) &&
+        (p.name.toLowerCase().includes(q) || p.craft.toLowerCase().includes(q))
+      );
+
+      grid.innerHTML = list.length ? list.map(p => `
+        <div class="card">
+          <a href="/product.html?id=${p.id}">
+            <img src="${p.image}" alt="${esc(p.name)}"
+                 onerror="this.onerror=null;this.src=PLACEHOLDER">
+          </a>
+          <div class="card-body">
+            <span class="tag">${esc(p.region)}</span>
+            <h3><a href="/product.html?id=${p.id}">${esc(p.name)}</a></h3>
+            <p class="craft">${esc(p.craft)}</p>
+            <p class="price">${money(p.price)}</p>
+            <button class="btn" data-id="${p.id}" ${p.stock < 1 ? 'disabled' : ''}>
+              ${p.stock < 1 ? 'Out of stock' : 'Add to cart'}
+            </button>
+          </div>
+        </div>`).join('') : '<p>No crafts found.</p>';
+    }
+
+    // Clicking "Add to cart"
+    grid.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-id]');
+      if (!btn) return;
+      const product = products.find(p => p.id === Number(btn.dataset.id));
+      Cart.add(product);
+      toast('Added to cart');
+    });
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('category').addEventListener('change', render);
+    document.getElementById('region').addEventListener('change', render);
+
+    // Runs when the page opens
+    (async () => {
+      await renderNav();
+      products = await api('/api/products');
+
+      const cats = [...new Set(products.map(p => p.category))];
+      const regs = [...new Set(products.map(p => p.region))];
+      document.getElementById('category').innerHTML +=
+        cats.map(c => `<option>${esc(c)}</option>`).join('');
+      document.getElementById('region').innerHTML +=
+        regs.map(r => `<option>${esc(r)}</option>`).join('');
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Craft Map | TerraTales</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <h1>The Craft Map of India</h1>
+    <p class="map-intro">Every Craft has a Home. Tap a coloured state to meet the crafts that come from there.</p>
+
+    <div class="map-layout">
+      <div class="map-box">
+        <svg id="india" viewBox="0 0 612 696" role="img" aria-label="Map of India"></svg>
+        <div class="chips" id="chips"></div>
+      </div>
+
+      <aside class="map-panel" id="panel">
+        <h2>Pick a State</h2>
+        <p>The coloured states are where our crafts come from. Tap one to see its crafts and read their stories.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <p>© TerraTales. Handmade . Heartfelt . Timeless</p>
+    <p class="credit">India map based on MapSVG (CC BY 4.0)</p>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    // The states we have crafts from, and their colours
+    const REGIONS = {
+      'Rajasthan': '#C8342B',
+      'Maharashtra': '#7A4A2E',
+      'West Bengal': '#D4A24C',
+      'Bihar': '#2E7D4F',
+      'Karnataka': '#C8342B',
+      'Kerala': '#2E7D4F',
+      'Tamil Nadu': '#7A4A2E'
+    };
+
+    let products = [];
+    const svg = document.getElementById('india');
+    const panel = document.getElementById('panel');
+
+    function select(name) {
+      document.querySelectorAll('#india .craft').forEach(p =>
+        p.classList.toggle('active', p.dataset.name === name));
+      document.querySelectorAll('.chip').forEach(c =>
+        c.classList.toggle('active', c.dataset.name === name));
+
+      const list = products.filter(p => p.region === name);
+      const crafts = [...new Set(list.map(p => p.craft))];
+
+      panel.innerHTML = `
+        <h2>${esc(name)}</h2>
+        <p>${crafts.map(c => `<span class="tag">${esc(c)}</span>`).join(' ')}</p>
+        <p class="muted">${list.length} handmade crafts from ${esc(name)}</p>
+        <div class="mini-list">
+          ${list.map(p => `
+            <div class="mini">
+              <a href="/product.html?id=${p.id}">
+                <img src="${p.image}" alt="${esc(p.name)}"
+                     onerror="this.onerror=null;this.src=PLACEHOLDER">
+              </a>
+              <div>
+                <h3><a href="/product.html?id=${p.id}">${esc(p.name)}</a></h3>
+                <p class="price">${money(p.price)}</p>
+                <a class="story-link" href="/product.html?id=${p.id}">Read its story →</a>
+              </div>
+              <button class="btn" data-id="${p.id}">Add</button>
+            </div>`).join('')}
+        </div>`;
+
+      if (window.innerWidth <= 860) {
+        panel.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    // Add to cart from the panel
+    panel.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-id]');
+      if (!btn) return;
+      const product = products.find(p => p.id === Number(btn.dataset.id));
+      Cart.add(product);
+      toast('Added to cart');
+    });
+
+    // Clicking a state on the map
+    svg.addEventListener('click', e => {
+      const state = e.target.closest('.craft');
+      if (state) select(state.dataset.name);
+    });
+    svg.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('craft')) {
+        e.preventDefault();
+        select(e.target.dataset.name);
+      }
+    });
+
+    document.getElementById('chips').addEventListener('click', e => {
+      const chip = e.target.closest('.chip');
+      if (chip) select(chip.dataset.name);
+    });
+
+    (async () => {
+      await renderNav();
+      const [map, items] = await Promise.all([api('/api/map'), api('/api/products')]);
+      products = items;
+
+      svg.setAttribute('viewBox', map.viewBox);
+
+      // Draw the other states first, then the craft states on top of them
+      const others = map.locations.filter(l => !REGIONS[l.name]);
+      const craftStates = map.locations.filter(l => REGIONS[l.name]);
+
+      svg.innerHTML =
+        others.map(l => `<path class="state" d="${l.path}"><title>${esc(l.name)}</title></path>`).join('') +
+        craftStates.map((l, i) => `
+          <path class="state craft" data-name="${esc(l.name)}" d="${l.path}"
+                style="fill:${REGIONS[l.name]};animation-delay:${i * 0.4}s"
+                tabindex="0" role="button" aria-label="${esc(l.name)}">
+            <title>${esc(l.name)}</title>
+          </path>`).join('');
+
+      document.getElementById('chips').innerHTML = Object.keys(REGIONS).map(name =>
+        `<button class="chip" data-name="${esc(name)}">${esc(name)}</button>`).join('');
+
+      // Open a state straight from a link, like /map.html?region=Kerala
+      const wanted = new URLSearchParams(location.search).get('region');
+      if (wanted && REGIONS[wanted]) select(wanted);
+    })();
+  </script>
+</body>
+</html>

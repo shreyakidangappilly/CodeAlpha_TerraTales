@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Cart | TerraTales</title>
+  <link rel="stylesheet" href="/css/style.css"><script src="/js/theme.js"></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <h1>Your Cart</h1>
+    <div id="cart-box"></div>
+  </main>
+
+  <footer>© TerraTales. Handmade . Heartfelt . Timeless</footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let user = null;
+    const box = document.getElementById('cart-box');
+
+    function render() {
+      const cart = Cart.get();
+
+      if (cart.length === 0) {
+        box.innerHTML = '<p>Your cart is empty. <a href="/">Start shopping</a></p>';
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="cart-list">
+          ${cart.map(i => `
+            <div class="cart-item">
+              <img src="${i.image}" alt=""
+                   onerror="this.onerror=null;this.src=PLACEHOLDER">
+              <div class="info">
+                <h3>${esc(i.name)}</h3>
+                <p>${money(i.price)}</p>
+              </div>
+              <div class="qty-controls">
+                <button data-act="dec" data-id="${i.id}">−</button>
+                <span>${i.quantity}</span>
+                <button data-act="inc" data-id="${i.id}">+</button>
+              </div>
+              <strong>${money(i.price * i.quantity)}</strong>
+              <button class="remove" data-act="rm" data-id="${i.id}">✕</button>
+            </div>`).join('')}
+        </div>
+
+        <div class="summary">
+          <h2>Total: ${money(Cart.total())}</h2>
+          ${user ? `
+            <label for="address">Delivery address</label>
+                        <textarea id="address" rows="3"
+              placeholder="House no, street, city, PIN code">${esc(sessionStorage.getItem('checkoutAddress') || '')}</textarea>
+            <button class="btn" id="place">Proceed to Payment</button>
+            <p class="error" id="err"></p>`
+          : `<p>Please <a href="/login.html?next=/cart.html">log in</a> or
+             <a href="/register.html?next=/cart.html">register</a> to place your order.</p>`}
+        </div>`;
+    }
+
+    // Clicks on +, −, ✕ and "Place order"
+    box.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.id === 'place') {
+        goToPayment();
+        return;
+      }
+
+      const id = Number(btn.dataset.id);
+      const item = Cart.get().find(i => i.id === id);
+      if (!item) return;
+
+      if (btn.dataset.act === 'inc') Cart.setQty(id, item.quantity + 1);
+      if (btn.dataset.act === 'dec') Cart.setQty(id, item.quantity - 1);
+      if (btn.dataset.act === 'rm') Cart.remove(id);
+      render();
+    });
+
+        function goToPayment() {
+      const err = document.getElementById('err');
+      const address = document.getElementById('address').value.trim();
+
+      if (!address) {
+        err.textContent = 'Please enter your delivery address';
+        return;
+      }
+
+      // Remember the address for the payment page
+      sessionStorage.setItem('checkoutAddress', address);
+      location.href = '/payment.html';
+    }
+    (async () => {
+      user = await renderNav();
+      render();
+    })();
+  </script>
+</body>
+</html>
